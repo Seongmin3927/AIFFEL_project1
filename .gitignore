@@ -1,0 +1,5 @@
+# 개발 중 AI가 즉석 생성하는 임시 시뮬레이터 및 대용량 원본 마스터 시트 격리
+.sim-sandbox/
+*.sim.html
+assets/raw/
+.DS_Store

@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Action Runner</title>
+  <link rel="icon" href="./assets/ui/icon_gold_coin.png" type="image/png" />
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-dark: #0b1120;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --gold: #fde047;
+      --safe: #34d399;
+      --warn: #fb923c;
+      --danger: #fb7185;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+      overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100%;
+      padding: 12px;
+      gap: 10px;
+    }
+
+    .topbar {
+      width: 100%;
+      max-width: 900px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 13px;
+    }
+
+    .stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stats strong { color: var(--accent); }
+    .stats strong.gold { color: var(--gold); }
+    .stats strong.weapon { color: #c084fc; }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    button {
+      background: var(--panel-dark);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease, transform 0.08s ease;
+    }
+
+    button:hover:not(:disabled) {
+      border-color: var(--accent);
+      background: #172554;
+    }
+
+    button:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    button.btn-forge-ready {
+      border-color: var(--gold);
+      color: var(--gold);
+      box-shadow: 0 0 10px rgba(253, 224, 71, 0.22);
+    }
+
+    .stage-wrap {
+      width: 100%;
+      max-width: 900px;
+      aspect-ratio: 900 / 360;
+      background: #020617;
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    .footer-help {
+      width: 100%;
+      max-width: 900px;
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 0 4px;
+    }
+
+    kbd {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 5px;
+      color: var(--text);
+      font-size: 11px;
+    }
+
+    /* 모달 공통 스타일 (대장간 / 세이브 코드) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.78);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+      touch-action: auto;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 460px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+
+    .modal-head h2 {
+      margin: 0;
+      font-size: 17px;
+      letter-spacing: -0.01em;
+    }
+
+    .forge-summary {
+      background:
+        linear-gradient(180deg, rgba(11, 17, 32, 0.72), rgba(11, 17, 32, 0.88)),
+        url("./assets/ui/ui_forge_bg.png") center / cover no-repeat;
+      border: 1px solid #785a3a;
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      image-rendering: pixelated;
+    }
+
+    .forge-weapon-icon {
+      width: 68px;
+      height: 68px;
+      flex: 0 0 68px;
+      background: rgba(2, 6, 23, 0.72);
+      border: 1px solid rgba(253, 224, 71, 0.45);
+      border-radius: 10px;
+      padding: 6px;
+      object-fit: contain;
+      image-rendering: pixelated;
+    }
+
+    .forge-summary-info {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .pixel-icon-sm {
+      width: 15px;
+      height: 15px;
+      vertical-align: -2px;
+      margin-right: 3px;
+      image-rendering: pixelated;
+    }
+
+    .forge-weapon-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .forge-weapon-name {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .forge-gold {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--gold);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .forge-atk-row {
+      font-size: 13px;
+      color: #e2e8f0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .forge-atk-row .gain {
+      color: var(--safe);
+      font-weight: 700;
+    }
+
+    .forge-meta {
+      font-size: 11px;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .risk-badge {
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid transparent;
+    }
+
+    .risk-SAFE {
+      background: rgba(52, 211, 153, 0.12);
+      border-color: rgba(52, 211, 153, 0.45);
+      color: #6ee7b7;
+    }
+
+    .risk-DOWNGRADE {
+      background: rgba(251, 146, 60, 0.14);
+      border-color: rgba(251, 146, 60, 0.55);
+      color: #fdba74;
+    }
+
+    .risk-DESTROY {
+      background: rgba(251, 113, 133, 0.16);
+      border-color: rgba(251, 113, 133, 0.65);
+      color: #fda4af;
+    }
+
+    .risk-MAX {
+      background: rgba(253, 224, 71, 0.14);
+      border-color: rgba(253, 224, 71, 0.55);
+      color: var(--gold);
+    }
+
+    .prob-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .prob-chip {
+      background: var(--panel-dark);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 6px;
+      text-align: center;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .prob-chip strong {
+      display: block;
+      font-size: 14px;
+      margin-top: 2px;
+      color: var(--text);
+    }
+
+    .prob-chip.p-success strong { color: var(--safe); }
+    .prob-chip.p-downgrade strong { color: var(--warn); }
+    .prob-chip.p-destroy strong { color: var(--danger); }
+
+    .btn-primary-enhance {
+      width: 100%;
+      padding: 11px 14px;
+      font-size: 14px;
+      font-weight: 700;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      border-color: #38bdf8;
+      color: #ffffff;
+    }
+
+    .btn-primary-enhance:hover:not(:disabled) {
+      background: linear-gradient(135deg, #0369a1, #1d4ed8);
+    }
+
+    .btn-primary-enhance.danger-enhance {
+      background: linear-gradient(135deg, #be123c, #9f1239);
+      border-color: #fb7185;
+    }
+
+    .forge-feedback {
+      min-height: 36px;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--panel-dark);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+
+    .forge-feedback.fb-SUCCESS { border-color: var(--safe); color: #6ee7b7; background: rgba(16, 185, 129, 0.12); }
+    .forge-feedback.fb-STAY { border-color: #64748b; color: #cbd5e1; }
+    .forge-feedback.fb-DOWNGRADE { border-color: var(--warn); color: #fdba74; background: rgba(249, 115, 22, 0.14); }
+    .forge-feedback.fb-DESTROY { border-color: var(--danger); color: #fda4af; background: rgba(225, 29, 72, 0.18); }
+
+    /* 세이브 코드 UI */
+    .save-section {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .save-section label {
+      font-size: 12px;
+      font-weight: 600;
+      color: #cbd5e1;
+    }
+
+    textarea.code-box {
+      width: 100%;
+      min-height: 68px;
+      resize: none;
+      background: var(--panel-dark);
+      color: #e2e8f0;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.4;
+      word-break: break-all;
+    }
+
+    .save-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .save-hint {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .save-status {
+      min-height: 20px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .save-status.ok { color: var(--safe); }
+    .save-status.err { color: var(--danger); }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="topbar">
+      <div class="stats">
+        <span>SCORE <strong id="uiScore">0</strong></span>
+        <span>BEST <strong id="uiBest">0</strong></span>
+        <span>DIST <strong id="uiDist">0.0m</strong></span>
+        <span><img class="pixel-icon-sm" src="./assets/ui/icon_gold_coin.png" alt="" />GOLD <strong id="uiGold" class="gold">0G</strong></span>
+        <span>WEAPON <strong id="uiWeapon" class="weapon">+0 (ATK 14)</strong></span>
+        <span>SPEED <strong id="uiSpeed">360</strong></span>
+      </div>
+      <div class="actions">
+        <button id="btnForge" type="button">⚒ 대장간</button>
+        <button id="btnSaveCode" type="button">💾 세이브 코드</button>
+        <button id="btnMute" type="button">🔊 효과음</button>
+        <button id="btnResetBest" type="button">기록 초기화</button>
+      </div>
+    </div>
+
+    <div class="stage-wrap">
+      <canvas id="gameCanvas" aria-label="액션 무한 달리기 게임 화면"></canvas>
+    </div>
+
+    <div class="footer-help">
+      <span>PC: <kbd>Z</kbd> 점프(2단 · 꾹 체공) · <kbd>↓</kbd> 슬라이딩/급강하 · <kbd>X</kbd> 근접 베기 · <kbd>C</kbd> 광역 검기</span>
+      <span>모바일: 좌측 탭=점프(2단 · 꾹 체공) · 좌측 아래 스와이프=슬라이딩 · 우측 탭=베기 · 우측 위 스와이프=검기</span>
+    </div>
+  </div>
+
+  <!-- Phase 3 고위험 RPG 강화 대장간 모달 -->
+  <div id="forgeModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="forgeTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="forgeTitle">⚒ 대장간 · 고위험 무기 강화</h2>
+        <button id="btnCloseForge" type="button">닫기</button>
+      </div>
+
+      <div class="forge-summary">
+        <img id="forgeWeaponImg" class="forge-weapon-icon" src="./assets/ui/weapon_tier_0.png" alt="장착 무기" />
+        <div class="forge-summary-info">
+          <div class="forge-weapon-row">
+            <span id="forgeWeaponName" class="forge-weapon-name">네온 블레이드 +0</span>
+            <span id="forgeGold" class="forge-gold">0G</span>
+          </div>
+          <div id="forgeAtkRow" class="forge-atk-row">공격력: 14 → 18 <span class="gain">(+4)</span></div>
+          <div id="forgeMeta" class="forge-meta">
+            <span>최고 강화: +0</span>
+            <span>파괴 횟수: 0회</span>
+            <span>돌파 관문: 0</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="forgeRiskBadge" class="risk-badge risk-SAFE">안전 구간 (실패 시 유지)</div>
+
+      <div class="prob-grid">
+        <div class="prob-chip p-success">성공<strong id="probSuccess">100%</strong></div>
+        <div class="prob-chip">유지<strong id="probStay">0%</strong></div>
+        <div class="prob-chip p-downgrade">하락(-1)<strong id="probDowngrade">0%</strong></div>
+        <div class="prob-chip p-destroy">파괴(+0)<strong id="probDestroy">0%</strong></div>
+      </div>
+
+      <button id="btnDoEnhance" class="btn-primary-enhance" type="button">⚒ 강화 시도 (40G)</button>
+      <div id="forgeFeedback" class="forge-feedback">+5부터 하락, +8부터 파괴 위험이 시작됩니다.</div>
+    </div>
+  </div>
+
+  <!-- Phase 3 체크섬 보호 텍스트 세이브 코드 모달 -->
+  <div id="saveModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="saveTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="saveTitle">💾 체크섬 세이브 코드 백업 / 복원</h2>
+        <button id="btnCloseSave" type="button">닫기</button>
+      </div>
+
+      <div class="save-section">
+        <label for="txtExportCode">현재 세이브 코드 (내보내기)</label>
+        <textarea id="txtExportCode" class="code-box" readonly></textarea>
+        <div class="save-row">
+          <span class="save-hint">체크섬이 포함되어 있어 1글자라도 변조 시 복원이 차단됩니다.</span>
+          <button id="btnCopyCode" type="button">코드 복사</button>
+        </div>
+      </div>
+
+      <div class="save-section">
+        <label for="txtImportCode">세이브 코드 불러오기</label>
+        <textarea id="txtImportCode" class="code-box" placeholder="AR1-... 세이브 코드를 붙여넣으세요"></textarea>
+        <div class="save-row">
+          <span id="saveStatus" class="save-status"></span>
+          <button id="btnApplyCode" type="button">코드 적용</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { DEFAULT_CONFIG } from "./src/config.js";
+    import { createRunnerGame } from "./src/engine.js";
+
+    const uiScore = document.getElementById("uiScore");
+    const uiBest = document.getElementById("uiBest");
+    const uiDist = document.getElementById("uiDist");
+    const uiGold = document.getElementById("uiGold");
+    const uiWeapon = document.getElementById("uiWeapon");
+    const uiSpeed = document.getElementById("uiSpeed");
+
+    const btnForge = document.getElementById("btnForge");
+    const btnSaveCode = document.getElementById("btnSaveCode");
+    const btnMute = document.getElementById("btnMute");
+    const btnResetBest = document.getElementById("btnResetBest");
+
+    // 대장간 모달 요소
+    const forgeModal = document.getElementById("forgeModal");
+    const btnCloseForge = document.getElementById("btnCloseForge");
+    const forgeWeaponImg = document.getElementById("forgeWeaponImg");
+    const forgeWeaponName = document.getElementById("forgeWeaponName");
+    const forgeGold = document.getElementById("forgeGold");
+    const forgeAtkRow = document.getElementById("forgeAtkRow");
+    const forgeMeta = document.getElementById("forgeMeta");
+    const forgeRiskBadge = document.getElementById("forgeRiskBadge");
+    const probSuccess = document.getElementById("probSuccess");
+    const probStay = document.getElementById("probStay");
+    const probDowngrade = document.getElementById("probDowngrade");
+    const probDestroy = document.getElementById("probDestroy");
+    const btnDoEnhance = document.getElementById("btnDoEnhance");
+    const forgeFeedback = document.getElementById("forgeFeedback");
+
+    // 세이브 코드 모달 요소
+    const saveModal = document.getElementById("saveModal");
+    const btnCloseSave = document.getElementById("btnCloseSave");
+    const txtExportCode = document.getElementById("txtExportCode");
+    const btnCopyCode = document.getElementById("btnCopyCode");
+    const txtImportCode = document.getElementById("txtImportCode");
+    const btnApplyCode = document.getElementById("btnApplyCode");
+    const saveStatus = document.getElementById("saveStatus");
+
+    let activeModal = null;
+
+    const game = createRunnerGame({
+      canvas: document.getElementById("gameCanvas"),
+      config: Object.assign({}, DEFAULT_CONFIG),
+      initialDebug: false,
+      onHudUpdate: ({ score, bestScore, distanceMeters, speed, gold, weaponLevel, weaponAtk }) => {
+        uiScore.textContent = score.toLocaleString();
+        uiBest.textContent = bestScore.toLocaleString();
+        uiDist.textContent = distanceMeters.toFixed(1) + "m";
+        uiGold.textContent = gold.toLocaleString() + "G";
+        uiWeapon.textContent = `+${weaponLevel} (ATK ${weaponAtk})`;
+        uiSpeed.textContent = String(speed);
+      },
+      onStateChange: () => {
+        syncActionButtons();
+        if (activeModal === "forge") renderForgeModal();
+        if (activeModal === "save") txtExportCode.value = game.getExportCode();
+      }
+    });
+
+    function syncMuteLabel() {
+      btnMute.textContent = game.isMuted() ? "🔇 음소거" : "🔊 효과음";
+    }
+
+    function syncActionButtons() {
+      const status = game.getForgeStatus();
+      btnForge.disabled = !status.canForge;
+      btnSaveCode.disabled = !status.canForge;
+
+      const canAfford = status.canForge && !status.preview.isMax && status.gold >= status.preview.cost;
+      btnForge.classList.toggle("btn-forge-ready", canAfford);
+    }
+
+    function openModal(kind) {
+      if (!game.getForgeStatus().canForge) return;
+      activeModal = kind;
+      game.setInputLocked(true);
+
+      if (kind === "forge") {
+        forgeFeedback.className = "forge-feedback";
+        forgeFeedback.textContent = "+5부터 하락, +8부터 파괴 위험이 시작됩니다.";
+        renderForgeModal();
+        forgeModal.classList.add("open");
+      } else if (kind === "save") {
+        txtExportCode.value = game.getExportCode();
+        txtImportCode.value = "";
+        saveStatus.className = "save-status";
+        saveStatus.textContent = "";
+        saveModal.classList.add("open");
+      }
+    }
+
+    function closeModals() {
+      activeModal = null;
+      forgeModal.classList.remove("open");
+      saveModal.classList.remove("open");
+      game.setInputLocked(false);
+    }
+
+    function getWeaponIconPath(level, justDestroyed = false) {
+      if (justDestroyed) return "./assets/ui/weapon_destroyed.png";
+      if (level >= 12) return "./assets/ui/weapon_tier_3.png";
+      if (level >= 8) return "./assets/ui/weapon_tier_2.png";
+      if (level >= 5) return "./assets/ui/weapon_tier_1.png";
+      return "./assets/ui/weapon_tier_0.png";
+    }
+
+    function renderForgeModal(justDestroyed = false) {
+      const st = game.getForgeStatus();
+      const p = st.preview;
+
+      forgeWeaponImg.src = getWeaponIconPath(p.currentLevel, justDestroyed);
+      forgeWeaponName.textContent = `${st.weaponName} +${p.currentLevel}`;
+      forgeGold.textContent = `${st.gold.toLocaleString()}G`;
+
+      if (p.isMax) {
+        forgeAtkRow.innerHTML = `공격력: <strong>${p.currentAtk}</strong> <span class="gain">(MAX)</span>`;
+      } else {
+        forgeAtkRow.innerHTML = `공격력: ${p.currentAtk} → <strong>${p.nextAtk}</strong> <span class="gain">(+${p.atkGain})</span>`;
+      }
+
+      forgeMeta.innerHTML = `
+        <span>최고 강화: +${st.maxWeaponLevelEver}</span>
+        <span>파괴 횟수: ${st.destroyedCount}회</span>
+        <span>돌파 관문: ${st.clearedStage}</span>
+      `;
+
+      forgeRiskBadge.className = `risk-badge risk-${p.riskTier}`;
+      forgeRiskBadge.textContent = p.riskTier === "DESTROY"
+        ? `${p.riskLabel} (파괴 시 파편 ${p.salvageGold.toLocaleString()}G 환급)`
+        : p.riskLabel;
+
+      probSuccess.textContent = `${Math.round(p.successRate * 100)}%`;
+      probStay.textContent = `${Math.round(p.stayRate * 100)}%`;
+      probDowngrade.textContent = `${Math.round(p.downgradeRate * 100)}%`;
+      probDestroy.textContent = `${Math.round(p.destroyRate * 100)}%`;
+
+      btnDoEnhance.classList.toggle("danger-enhance", p.riskTier === "DESTROY");
+      if (p.isMax) {
+        btnDoEnhance.disabled = true;
+        btnDoEnhance.textContent = "★ 최대 강화 완료";
+      } else if (st.gold < p.cost) {
+        btnDoEnhance.disabled = true;
+        btnDoEnhance.textContent = `골드 부족 (필요: ${p.cost.toLocaleString()}G)`;
+      } else {
+        btnDoEnhance.disabled = false;
+        btnDoEnhance.textContent = `⚒ +${p.nextLevel} 강화 시도 (${p.cost.toLocaleString()}G)`;
+      }
+    }
+
+    btnDoEnhance.addEventListener("click", () => {
+      const res = game.performEnhance();
+      if (!res.ok) return;
+
+      forgeFeedback.className = `forge-feedback fb-${res.outcome}`;
+      if (res.outcome === "SUCCESS") {
+        forgeFeedback.textContent = `✨ 강화 성공! +${res.prevLevel} → +${res.newLevel} 달성!`;
+      } else if (res.outcome === "STAY") {
+        forgeFeedback.textContent = `강화 실패 — 무기 수치(+${res.newLevel})가 유지되었습니다.`;
+      } else if (res.outcome === "DOWNGRADE") {
+        forgeFeedback.textContent = `▼ 강화 실패 — 무기 수치가 +${res.prevLevel} → +${res.newLevel}(으)로 하락했습니다!`;
+      } else if (res.outcome === "DESTROY") {
+        forgeFeedback.textContent = `💥 무기 파괴! +${res.prevLevel} 무기가 파괴되어 +0으로 초기화되었습니다. (파편 +${res.salvageGold.toLocaleString()}G)`;
+      }
+      renderForgeModal(res.outcome === "DESTROY");
+    });
+
+    btnCopyCode.addEventListener("click", async () => {
+      const code = txtExportCode.value;
+      try {
+        await navigator.clipboard.writeText(code);
+        saveStatus.className = "save-status ok";
+        saveStatus.textContent = "세이브 코드를 클립보드에 복사했습니다.";
+      } catch {
+        txtExportCode.select();
+        document.execCommand("copy");
+        saveStatus.className = "save-status ok";
+        saveStatus.textContent = "세이브 코드를 선택·복사했습니다.";
+      }
+    });
+
+    btnApplyCode.addEventListener("click", () => {
+      const res = game.applyImportCode(txtImportCode.value);
+      if (!res.ok) {
+        saveStatus.className = "save-status err";
+        saveStatus.textContent = res.error;
+        return;
+      }
+      saveStatus.className = "save-status ok";
+      saveStatus.textContent = "세이브 코드 검증 완료! 진행도가 복원되었습니다.";
+      txtExportCode.value = game.getExportCode();
+      txtImportCode.value = "";
+      syncActionButtons();
+    });
+
+    btnForge.addEventListener("click", () => openModal("forge"));
+    btnSaveCode.addEventListener("click", () => openModal("save"));
+    btnCloseForge.addEventListener("click", closeModals);
+    btnCloseSave.addEventListener("click", closeModals);
+
+    forgeModal.addEventListener("click", (e) => {
+      if (e.target === forgeModal) closeModals();
+    });
+    saveModal.addEventListener("click", (e) => {
+      if (e.target === saveModal) closeModals();
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.code === "Escape" && activeModal) {
+        closeModals();
+      }
+    });
+
+    btnMute.addEventListener("click", () => {
+      game.toggleMute();
+      syncMuteLabel();
+    });
+
+    btnResetBest.addEventListener("click", () => {
+      game.resetBest();
+    });
+
+    syncMuteLabel();
+    syncActionButtons();
+    game.start();
+  </script>
+</body>
+</html>
